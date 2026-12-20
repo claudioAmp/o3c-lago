@@ -1,0 +1,7 @@
+# Esquema esperado de silver. Cualquier columna nueva o faltante hace fallar el job.
+# Tipos soportados: int, float, str, date (YYYY-MM-DD).
+columnas:
+  id: int
+  ubigeo: str
+  monto: float
+  fecha: date
