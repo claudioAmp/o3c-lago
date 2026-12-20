@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "charliermarsh.ruff",
+    "hashicorp.terraform",
+    "redhat.vscode-yaml",
+    "github.vscode-github-actions"
+  ]
+}

@@ -1,0 +1,6 @@
+# Reemplazar ORG por el nombre de la organización de GitHub y crear el equipo "infra-owners"
+# con 2 o 3 personas. Estas rutas exigen su revisión (ver docs/repositorios-y-branching.md).
+/infra/         @claudioAmp
+/.github/       @claudioAmp
+/CLAUDE.md      @claudioAmp
+/.claude/       @claudioAmp

@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Datos locales de pruebas
+datos_locales/
+
+# Terraform (el .terraform.lock.hcl SÍ se versiona)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+terraform.tfvars
+
+# Secretos y entorno local
+.env
+.env.*
+*.pem
+*.key
+
+# Editor y sistema
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json
