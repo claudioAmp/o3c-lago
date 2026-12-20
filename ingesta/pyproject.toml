@@ -1,0 +1,33 @@
+[project]
+name = "o3c-ingesta"
+version = "0.1.0"
+description = "Pipelines de ingesta del lago de datos de O3C"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "pyyaml>=6",
+    "requests>=2.32",
+    "boto3>=1.35",
+    "awswrangler>=3.9",
+    "tzdata",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
