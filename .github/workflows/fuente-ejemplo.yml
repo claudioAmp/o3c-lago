@@ -1,0 +1,39 @@
+name: fuente-ejemplo
+
+# Plantilla para una fuente. Copiar a fuente-<nombre>.yml y cambiar el nombre de la fuente.
+# Producción corre solo por cron (sobre main). Las pruebas se lanzan a mano con entorno=dev.
+
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: Entorno de destino
+        type: choice
+        options: [dev, prod]
+        default: dev
+      stage:
+        description: Etapa a ejecutar
+        type: choice
+        options: [all, bronze, silver]
+        default: all
+      fecha:
+        description: Fecha YYYY-MM-DD (vacío = hoy en Lima)
+        type: string
+        default: ""
+  # Activar al usar la fuente real. 11:00 UTC = 06:00 en Lima.
+  # schedule:
+  #   - cron: "0 11 * * *"
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+
+jobs:
+  ejecutar:
+    uses: ./.github/workflows/_ejecutar-fuente.yml
+    with:
+      fuente: ejemplo
+      entorno: ${{ github.event_name == 'schedule' && 'prod' || inputs.entorno }}
+      stage: ${{ inputs.stage || 'all' }}
+      fecha: ${{ inputs.fecha || '' }}

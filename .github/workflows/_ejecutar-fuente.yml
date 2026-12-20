@@ -1,0 +1,78 @@
+name: ejecutar-fuente
+
+# Workflow reutilizable: ejecuta el pipeline de una fuente. Las fuentes lo invocan desde
+# fuente-<nombre>.yml. Los valores propios de cada entorno (rol, destino, base de Glue) vienen de
+# las variables del environment de GitHub (ver docs/configuracion-github.md).
+
+on:
+  workflow_call:
+    inputs:
+      fuente:
+        description: Nombre de la carpeta en ingesta/fuentes/
+        type: string
+        required: true
+      entorno:
+        description: dev o prod
+        type: string
+        default: dev
+      stage:
+        description: bronze, silver o all
+        type: string
+        default: all
+      fecha:
+        description: YYYY-MM-DD (vacío = hoy en Lima)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+
+jobs:
+  ejecutar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # prod usa el environment ingesta-prod (solo main); cualquier otro valor usa dev
+    environment: ${{ inputs.entorno == 'prod' && 'ingesta-prod' || 'dev' }}
+    concurrency:
+      group: ingesta-${{ inputs.fuente }}-${{ inputs.entorno }}
+      cancel-in-progress: false
+    env:
+      FUENTE: ${{ inputs.fuente }}
+      STAGE: ${{ inputs.stage }}
+      FECHA: ${{ inputs.fecha }}
+      O3C_DESTINO: ${{ vars.O3C_DESTINO }}
+      O3C_GLUE_DATABASE: ${{ vars.O3C_GLUE_DATABASE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: ingesta/uv.lock
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      - name: Instalar dependencias
+        working-directory: ingesta
+        run: uv sync --frozen --no-dev
+      - name: Ejecutar pipeline
+        working-directory: ingesta
+        run: |
+          args=(--stage "$STAGE")
+          if [ -n "$FECHA" ]; then args+=(--fecha "$FECHA"); fi
+          uv run python cli.py "$FUENTE" "${args[@]}"
+      - name: Abrir issue si falla en producción
+        if: failure() && inputs.entorno == 'prod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create pipeline-falla --color B60205 --description "Falla de un pipeline en producción" 2>/dev/null || true
+          titulo="Falla en ingesta: $FUENTE"
+          if [ -z "$(gh issue list --label pipeline-falla --state open --search "$titulo in:title" --json number --jq '.[0].number')" ]; then
+            gh issue create --label pipeline-falla --title "$titulo" \
+              --body "La corrida falló. Detalle: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
