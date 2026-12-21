@@ -1,0 +1,84 @@
+name: infra-ci
+
+# En PR corre siempre (sin filtro de rutas) para que el check requerido de main siempre reporte.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  estatico:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.10.5
+      - name: Formato
+        run: terraform fmt -check -recursive infra
+      - name: Validar
+        run: |
+          for dir in infra/bootstrap infra/lago; do
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+          done
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+      - name: tflint
+        run: tflint --chdir=infra --recursive
+      - name: Escaneo de seguridad (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra
+          trivyignores: infra/.trivyignore
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  plan:
+    needs: estatico
+    # Solo PR del propio repo (los forks no reciben token OIDC) y una vez creado el rol de plan.
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.AWS_ROLE_PLAN_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        entorno: [dev, prod]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_PLAN_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+      - name: Plan (${{ matrix.entorno }})
+        working-directory: infra/lago
+        env:
+          ENTORNO: ${{ matrix.entorno }}
+        run: |
+          terraform init -input=false -backend-config="../envs/${ENTORNO}.backend.hcl"
+          # Sin bloqueo: el rol de plan es de solo lectura
+          terraform plan -input=false -lock=false -no-color \
+            -var-file="../envs/${ENTORNO}.tfvars" -out=tfplan
+          {
+            echo "### Plan de Terraform: ${ENTORNO}"
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

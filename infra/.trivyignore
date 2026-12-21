@@ -1,0 +1,11 @@
+# Hallazgos aceptados de forma deliberada. Cada línea debe tener su justificación.
+# Revisar esta lista en la primera corrida del CI y quitar o agregar según lo que reporte Trivy.
+
+# S3 cifrado con llave administrada por AWS (SSE-S3) y no con una llave propia (KMS).
+# Decisión: una llave KMS propia se evalúa solo ante un requisito de auditoría
+# (ver Infraestructura §4.12 en el proyecto).
+AVD-AWS-0132
+
+# Políticas IAM con comodines en el rol de apply de dev: están acotadas por prefijo de
+# recurso (o3c-dev-*) y esa acotación es justamente el control. Pendiente: permissions boundary.
+AVD-AWS-0057
