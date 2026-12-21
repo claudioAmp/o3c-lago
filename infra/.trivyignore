@@ -9,3 +9,9 @@ AVD-AWS-0132
 # Políticas IAM con comodines en el rol de apply de dev: están acotadas por prefijo de
 # recurso (o3c-dev-*) y esa acotación es justamente el control. Pendiente: permissions boundary.
 AVD-AWS-0057
+
+# El rol de apply de dev necesita administrar buckets S3, y el permiso s3:* está limitado a
+# recursos o3c-dev-* (ver bootstrap/main.tf). Revisar al agregar el permissions boundary.
+# Se listan las dos formas del código por si Trivy compara con una u otra.
+AVD-AWS-0345
+AWS-0345
